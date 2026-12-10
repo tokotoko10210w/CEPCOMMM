@@ -20,9 +20,12 @@
       // Email delivery is best-effort: the registration remains saved if the email provider is not configured.
       try { await client.functions.invoke('send-registration-email', { body: { first_name, last_name, email } }); } catch (mailError) { console.warn('Email notification was not sent:', mailError); }
       form.reset(); setMessage('რეგისტრაცია წარმატებით დასრულდა! მადლობის წერილი ელფოსტაზე გამოგეგზავნება.', true);
-    } catch (error) {
-      console.error(error);
-      setMessage(error.message?.includes('duplicate') ? 'ეს ელფოსტა უკვე დარეგისტრირებულია.' : 'რეგისტრაცია ვერ შესრულდა. სცადე მოგვიანებით.');
+   } catch (error) {
+  console.error('CEPCOM registration error:', error);
+  setMessage(
+    'შეცდომა: ' + (error.message || 'უცნობი შეცდომა')
+  );
+}
     } finally { button.disabled = false; button.querySelector('span').textContent = 'რეგისტრაცია'; }
   });
 })();
