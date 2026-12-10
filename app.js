@@ -15,7 +15,7 @@
     const button = form.querySelector('button'); button.disabled = true; button.querySelector('span').textContent = 'იგზავნება...';
     try {
       const client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-      const { data, error } = await client.from('registrations').insert({ first_name, last_name, email }).select('id').single();
+      const { error } = await client.from('registrations').insert({ first_name, last_name, email });
       if (error) throw error;
       // Email delivery is best-effort: the registration remains saved if the email provider is not configured.
       try { await client.functions.invoke('send-registration-email', { body: { first_name, last_name, email } }); } catch (mailError) { console.warn('Email notification was not sent:', mailError); }
