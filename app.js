@@ -1,40 +1,62 @@
-
 (() => {
   const form = document.getElementById('register-form');
   const message = document.getElementById('form-message');
-  document.getElementById('year').textContent = new Date().getFullYear();
+  const year = document.getElementById('year');
+
+  if (year) {
+    year.textContent = new Date().getFullYear();
+  }
+
+  if (!form || !message) {
+    console.error('CEPCOM: registration form was not found.');
+    return;
+  }
 
   const cfg = window.CEPCOM_CONFIG || {};
 
-  const configured =
+  const configured = Boolean(
     cfg.SUPABASE_URL &&
-    !cfg.SUPABASE_URL.startsWith('YOUR_') &&
     cfg.SUPABASE_ANON_KEY &&
-    !cfg.SUPABASE_ANON_KEY.startsWith('YOUR_');
+    !cfg.SUPABASE_URL.startsWith('YOUR_') &&
+    !cfg.SUPABASE_ANON_KEY.startsWith('YOUR_')
+  );
 
-  const setMessage = (text, ok = false) => {
+  const setMessage = (text, success = false) => {
     message.textContent = text;
-    message.className = 'form-message' + (ok ? ' success' : '');
+    message.className = 'form-message' + (success ? ' success' : '');
   };
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const first_name = form.firstName.value.trim();
-    const last_name = form.lastName.value.trim();
-    const email = form.email.value.trim().toLowerCase();
+    const firstNameField = form.elements.namedItem('firstName');
+    const lastNameField = form.elements.namedItem('lastName');
+    const emailField = form.elements.namedItem('email');
+
+    const first_name = firstNameField?.value?.trim() || '';
+    const last_name = lastNameField?.value?.trim() || '';
+    const email = emailField?.value?.trim().toLowerCase() || '';
 
     if (!first_name || !last_name || !email) {
-      return setMessage('გთხოვ, ყველა ველი შეავსე.');
+      setMessage('გთხოვ, ყველა ველი შეავსე.');
+      return;
     }
 
     if (!configured) {
-      return setMessage('Supabase-ის კონფიგურაცია ვერ მოიძებნა.');
+      setMessage('Supabase-ის კონფიგურაცია ვერ მოიძებნა. გადაამოწმე config.js.');
+      return;
     }
 
-    const button = form.querySelector('button');
-    button.disabled = true;
-    button.querySelector('span').textContent = 'იგზავნება...';
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      setMessage('Supabase ვერ ჩაიტვირთა. განაახლე გვერდი და სცადე თავიდან.');
+      return;
+    }
+
+    const button = form.querySelector('button[type="submit"]');
+    const buttonText = button?.querySelector('span');
+
+    if (button) button.disabled = true;
+    if (buttonText) buttonText.textContent = 'იგზავნება...';
 
     try {
       const client = window.supabase.createClient(
@@ -42,30 +64,57 @@
         cfg.SUPABASE_ANON_KEY
       );
 
-      const { error } = await client
+      // მონაცემების შენახვა Supabase-ში
+      // .select() განზრახ არ არის გამოყენებული:
+      // სტუმარს აქვს ჩაწერის და არა მონაცემების წაკითხვის უფლება.
+      const { error: registrationError } = await client
         .from('registrations')
         .insert({ first_name, last_name, email });
 
-      if (error) throw error;
+      if (registrationError) {
+        if (registrationError.code === '23505') {
+          setMessage('ეს ელფოსტა უკვე დარეგისტრირებულია.');
+          return;
+        }
 
-      try {
-        await client.functions.invoke('send-registration-email', {
-          body: { first_name, last_name, email }
-        });
-      } catch (mailError) {
-        console.warn('Email notification was not sent:', mailError);
+        throw registrationError;
       }
 
+      // მხოლოდ მომხმარებლისთვის მადლობის წერილის გაგზავნა
+      const { error: emailError } = await client.functions.invoke(
+        'send-registration-email',
+        {
+          body: { first_name, last_name, email }
+        }
+      );
+
       form.reset();
-      setMessage('რეგისტრაცია წარმატებით დასრულდა!', true);
+
+      if (emailError) {
+        console.error('CEPCOM thank-you email error:', emailError);
+
+        setMessage(
+          'გმადლობთ რეგისტრაციისთვის! თქვენი მონაცემები შენახულია, თუმცა მადლობის წერილის გაგზავნა ვერ მოხერხდა.',
+          true
+        );
+      } else {
+        setMessage(
+          'გმადლობთ რეგისტრაციისთვის! მადლობის წერილი ელფოსტაზეც გამოგეგზავნათ.',
+          true
+        );
+      }
 
     } catch (error) {
       console.error('CEPCOM registration error:', error);
-      setMessage('შეცდომა: ' + (error.message || 'უცნობი შეცდომა'));
+
+      setMessage(
+        'რეგისტრაცია ვერ შესრულდა: ' +
+        (error?.message || 'უცნობი შეცდომა')
+      );
 
     } finally {
-      button.disabled = false;
-      button.querySelector('span').textContent = 'რეგისტრაცია';
+      if (button) button.disabled = false;
+      if (buttonText) buttonText.textContent = 'რეგისტრაცია';
     }
   });
 })();
