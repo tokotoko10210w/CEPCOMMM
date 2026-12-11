@@ -12,7 +12,15 @@
     const body = document.getElementById('registrations-body');
     body.innerHTML = '<tr><td colspan="4" class="empty-state">იტვირთება...</td></tr>';
     const { data, error } = await client.from('registrations').select('id,first_name,last_name,email,created_at').order('created_at',{ascending:false});
-    if (error) { body.innerHTML='<tr><td colspan="4" class="empty-state">მონაცემების ჩატვირთვა ვერ მოხერხდა. გადაამოწმე მონაცემთა ბაზის წვდომები.</td></tr>'; return; }
+    if (error) {
+      console.error('CEPCOM admin query error:', error);
+      body.innerHTML='<tr><td colspan="4" class="empty-state">მონაცემების ჩატვირთვა ვერ მოხერხდა.</td></tr>';
+      const tableMessage = document.getElementById('table-message');
+      if (tableMessage) tableMessage.textContent = error.message || 'შეამოწმე Supabase-ის წვდომები.';
+      return;
+    }
+    const tableMessage = document.getElementById('table-message');
+    if (tableMessage) tableMessage.textContent = '';
     const rows = data || [];
     document.getElementById('total-count').textContent=rows.length;
     const weekAgo=Date.now()-7*24*60*60*1000;

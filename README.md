@@ -1,33 +1,72 @@
-# CEPCOM — registration website + private admin panel
+# CEPCOM — registration site and admin panel
 
-A responsive Georgian-language registration site and a separate password-protected admin dashboard. The public page collects first name, last name and email. Registrations are stored in Supabase. Only the designated admin account (`cepcom00@gmail.com`) can read the list. An optional Supabase Edge Function sends a thank-you email to the registrant and a notification email to the admin.
+This repository contains the CEPCOM public registration page, the admin dashboard, Supabase database migration, and the customer-only thank-you email Edge Function.
 
 ## Files
-- `index.html` — public registration page
-- `admin.html` — private admin sign-in and dashboard
-- `styles.css`, `app.js`, `admin.js` — design and behavior
-- `config.js` — Supabase project URL and public anon/publishable key (fill these in)
-- `supabase-setup.sql` — database table and row-level security policies
-- `supabase/functions/send-registration-email/index.ts` — email notifications through Resend
 
-## Important: connect the backend before publishing
-GitHub Pages hosts static files only. It cannot securely store registrations or send emails on its own. Follow these steps once:
+- `index.html`, `styles.css`, `app.js` — public registration page and behavior.
+- `admin.html`, `admin.js` — private admin login and registrations table.
+- `config.js` — browser-safe Supabase project URL and publishable key. Never place a service-role/secret key here.
+- `supabase/migrations/` — versioned database SQL. GitHub Actions applies this migration to the linked Supabase project.
+- `supabase/functions/send-registration-email/index.ts` — sends a thank-you email only to the registering user.
+- `.github/workflows/supabase-deploy.yml` — applies database migrations, syncs Resend secrets, and deploys the Edge Function.
 
-1. Create a project at https://supabase.com/.
-2. In Supabase **SQL Editor**, run the complete contents of `supabase-setup.sql`.
-3. In Supabase **Project Settings → API**, copy the Project URL and the anon/public (or publishable) key. Paste them into `config.js` as `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Never put a `service_role` or secret key in this file.
-4. In Supabase **Authentication → Users**, create the admin user with email `cepcom00@gmail.com` and a strong password. Use this account to sign in at `admin.html`.
-5. For email delivery, create a Resend account and verify a sending domain/address. Install the Supabase CLI, then from this folder run:
-   - `supabase login`
-   - `supabase link --project-ref YOUR_PROJECT_REF`
-   - `supabase secrets set RESEND_API_KEY=re_... EMAIL_FROM='CEPCOM <verified-address@yourdomain.com>'`
-   - `supabase functions deploy send-registration-email`
-6. Publish the contents of this folder to the root of a GitHub repository. In GitHub **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`.
-7. Test a registration with an email address you control, then sign in to `/admin.html` and verify that the record appears and both emails arrive.
+## One-time GitHub setup
 
-## Security notes
-- Public visitors can insert registrations but cannot select, update or delete records under the included Row Level Security policies.
-- Only the authenticated account whose email is exactly `cepcom00@gmail.com` can read registrations.
-- Do not share the admin password or any Supabase secret/service-role key.
-- The email function is optional for storing registrations. If email delivery is not configured, the database insert still succeeds, but the email notifications will not be sent.
-- This starter stores personal data (names and email addresses). Keep access limited, publish an appropriate privacy notice, and delete records when no longer needed.
+In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+
+### Required for automatic database updates
+
+1. `SUPABASE_ACCESS_TOKEN` — a personal access token generated in Supabase Account → Access Tokens. This is not the public `sb_publishable_...` key.
+2. `SUPABASE_DB_PASSWORD` — the database password for the Supabase project `ayzutgrcknpwsyuhtitl`.
+
+### Required for thank-you emails
+
+3. `RESEND_API_KEY` — API key from Resend.
+4. `EMAIL_FROM` — a sender address on a domain verified in Resend, e.g. `CEPCOM <noreply@your-verified-domain.com>`.
+
+Do not send these secrets in chat and do not place them in `config.js` or any public file. The workflow uploads the Resend values to Supabase Edge Function secrets when both are present.
+
+## Deploy
+
+1. Copy the contents of this folder into the root of the GitHub repository (same level as `index.html`).
+2. Commit/push the files to the `main` branch.
+3. Open **GitHub → Actions → Deploy CEPCOM Supabase backend** and inspect the run. You can also use **Run workflow** to run it manually.
+4. When successful, the workflow has applied the SQL migration and deployed `send-registration-email`.
+
+The repository is configured for project ref `ayzutgrcknpwsyuhtitl`. GitHub Pages should continue to use **Deploy from a branch → main → /(root)**.
+
+## How registration works
+
+1. The browser inserts `first_name`, `last_name`, and `email` into `public.registrations` without requesting a returned row. This is intentional: public visitors may insert, but they may not read registrations.
+2. Row Level Security permits public inserts only. Authenticated SELECT is limited to the admin JWT email `cepcom00@gmail.com`.
+3. After the insert succeeds, the Edge Function attempts to send one thank-you email to the user's submitted email address. It does not send an admin notification.
+4. The page displays a success message after the database insert. If email delivery fails, it clearly says the registration was saved but the email could not be sent.
+
+## Email provider
+
+Create/verify a sending domain in Resend before setting `RESEND_API_KEY` and `EMAIL_FROM`. If those two GitHub secrets are absent, the database migration and function deployment can still succeed, but the function will return an email configuration error until the secrets are added and the workflow is run again.
+
+## Existing Supabase project note
+
+The SQL migration uses `CREATE TABLE IF NOT EXISTS` and then applies table grants and Row Level Security policies. It is designed to work with the existing `public.registrations` table. If the GitHub Actions run reports a migration-history/synchronization error, stop and review the exact log before trying to repair migration history; do not delete the existing registrations table.
+
+## Security
+
+- The browser key in `config.js` is a publishable key, intended for public client use. The Edge Function uses Supabase's `withSupabase({ auth: 'publishable' })` to validate that the request carries this project's publishable key; legacy platform JWT verification is disabled for this function in `supabase/config.toml`.
+- The Supabase database password, Supabase personal access token, Resend API key, and any secret/service-role key must remain in GitHub Actions Secrets / Supabase secrets.
+- Public visitors cannot read, update, or delete registration rows. Only the authenticated admin identity can read the registrations list through the RLS policy.
+
+
+## Secure admin password reset without email
+
+This repository includes `admin-reset.html` and the `admin-reset-password` Edge Function. It changes only the fixed admin account `cepcom00@gmail.com` through the Supabase Auth Admin API. The service-role key is used only inside the Edge Function and is never sent to the browser.
+
+Before using it:
+1. In Supabase Dashboard open **Project Settings → Edge Functions → Secrets** (the menu may be named **Edge Function Secrets**).
+2. Add `CEPCOM_ADMIN_RESET_TOKEN` with a long random secret of at least 32 characters. Do not put this token in GitHub files or send it in chat. Keep it private.
+3. Push this updated repository to the `main` branch, or run the **Deploy CEPCOM Supabase backend** workflow manually. This deploys the password-reset function.
+4. Open `https://tokotoko10210w.github.io/CEPCOMMM/admin-reset.html`, enter the same secret token privately, then choose a new password (at least 12 characters).
+5. After the password changes successfully, immediately rotate or delete `CEPCOM_ADMIN_RESET_TOKEN` in Supabase Edge Function Secrets. This disables further use of the reset page until a new token is configured.
+
+Security notes: use a unique, high-entropy token; do not reuse your account password. The function only permits requests from the CEPCOM GitHub Pages origin and updates only `cepcom00@gmail.com`. CORS is not an authentication mechanism; the secret token is the authorization check. The function fails closed if its secret or Supabase service-role environment variable is missing.

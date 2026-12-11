@@ -3,17 +3,14 @@
   const message = document.getElementById('form-message');
   const year = document.getElementById('year');
 
-  if (year) {
-    year.textContent = new Date().getFullYear();
-  }
+  if (year) year.textContent = new Date().getFullYear();
 
   if (!form || !message) {
-    console.error('CEPCOM: registration form was not found.');
+    console.error('CEPCOM: registration form or message element was not found.');
     return;
   }
 
   const cfg = window.CEPCOM_CONFIG || {};
-
   const configured = Boolean(
     cfg.SUPABASE_URL &&
     cfg.SUPABASE_ANON_KEY &&
@@ -43,7 +40,7 @@
     }
 
     if (!configured) {
-      setMessage('Supabase-ის კონფიგურაცია ვერ მოიძებნა. გადაამოწმე config.js.');
+      setMessage('Supabase-ის კონფიგურაცია ვერ მოიძებნა.');
       return;
     }
 
@@ -64,9 +61,7 @@
         cfg.SUPABASE_ANON_KEY
       );
 
-      // მონაცემების შენახვა Supabase-ში
-      // .select() განზრახ არ არის გამოყენებული:
-      // სტუმარს აქვს ჩაწერის და არა მონაცემების წაკითხვის უფლება.
+      // მხოლოდ INSERT — რეგისტრაციის შემდეგ სტუმარი ჩანაწერს უკან არ კითხულობს.
       const { error: registrationError } = await client
         .from('registrations')
         .insert({ first_name, last_name, email });
@@ -76,23 +71,24 @@
           setMessage('ეს ელფოსტა უკვე დარეგისტრირებულია.');
           return;
         }
-
         throw registrationError;
       }
 
-      // მხოლოდ მომხმარებლისთვის მადლობის წერილის გაგზავნა
-      const { error: emailError } = await client.functions.invoke(
-        'send-registration-email',
-        {
+      // ელფოსტა იგზავნება მხოლოდ მომხმარებელთან. მისი ჩავარდნა რეგისტრაციას არ აუქმებს.
+      let emailError = null;
+      try {
+        const result = await client.functions.invoke('send-registration-email', {
           body: { first_name, last_name, email }
-        }
-      );
+        });
+        emailError = result.error;
+      } catch (error) {
+        emailError = error;
+      }
 
       form.reset();
 
       if (emailError) {
         console.error('CEPCOM thank-you email error:', emailError);
-
         setMessage(
           'გმადლობთ რეგისტრაციისთვის! თქვენი მონაცემები შენახულია, თუმცა მადლობის წერილის გაგზავნა ვერ მოხერხდა.',
           true
@@ -103,15 +99,9 @@
           true
         );
       }
-
     } catch (error) {
       console.error('CEPCOM registration error:', error);
-
-      setMessage(
-        'რეგისტრაცია ვერ შესრულდა: ' +
-        (error?.message || 'უცნობი შეცდომა')
-      );
-
+      setMessage('რეგისტრაცია ვერ შესრულდა: ' + (error?.message || 'უცნობი შეცდომა'));
     } finally {
       if (button) button.disabled = false;
       if (buttonText) buttonText.textContent = 'რეგისტრაცია';

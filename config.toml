@@ -1,0 +1,7 @@
+project_id = "ayzutgrcknpwsyuhtitl"
+
+[functions.send-registration-email]
+verify_jwt = false
+
+[functions.admin-reset-password]
+verify_jwt = false

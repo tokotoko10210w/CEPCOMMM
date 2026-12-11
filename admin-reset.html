@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ka"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f9ff"><title>CEPCOM — პაროლის შეცვლა</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+Georgian:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"></head>
+<body class="admin-page"><div class="ambient ambient-pink"></div><div class="ambient ambient-blue"></div>
+<header class="topbar wrap"><a class="brand" href="index.html"><span>CEP</span><span>COM</span><i></i></a><a class="admin-link" href="admin.html">ადმინისტრატორი ↗</a></header>
+<main class="admin-wrap wrap"><section class="login-card"><div class="card-mark">C<span>.</span></div><div class="eyebrow"><span class="pulse"></span> უსაფრთხო პაროლის შეცვლა</div><h1>ახალი <span class="gradient-text">პაროლი</span></h1>
+<p class="form-subtitle">ეს გზა ელფოსტის აღდგენას არ იყენებს. საჭიროა Supabase-ში შენ მიერ შენახული ერთჯერადი საიდუმლო კოდი.</p>
+<form id="reset-form"><label for="reset-token">ერთჯერადი საიდუმლო კოდი</label><div class="input-wrap"><span class="field-icon">⌑</span><input id="reset-token" type="password" autocomplete="off" placeholder="შეიყვანე საიდუმლო კოდი" required></div>
+<label for="new-password">ახალი პაროლი (მინიმუმ 12 სიმბოლო)</label><div class="input-wrap"><span class="field-icon">⌑</span><input id="new-password" type="password" minlength="12" autocomplete="new-password" placeholder="ახალი ძლიერი პაროლი" required></div>
+<label for="confirm-password">გაიმეორე ახალი პაროლი</label><div class="input-wrap"><span class="field-icon">⌑</span><input id="confirm-password" type="password" minlength="12" autocomplete="new-password" placeholder="გაიმეორე პაროლი" required></div>
+<button class="submit-btn" type="submit"><span>პაროლის შეცვლა</span><b>→</b></button><div id="reset-message" class="form-message" role="status"></div></form>
+<p class="form-subtitle" style="margin-top:16px"><a href="admin.html">უკან ადმინისტრატორის გვერდზე</a></p></section></main>
+<footer class="footer wrap"><a class="brand small-brand" href="index.html"><span>CEP</span><span>COM</span><i></i></a><span>პაროლის უსაფრთხო შეცვლა</span></footer>
+<script src="config.js"></script><script src="reset.js"></script></body></html>
